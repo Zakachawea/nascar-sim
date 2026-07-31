@@ -283,6 +283,61 @@ export class RaceAudio {
     thud.stop(now + 0.26);
   }
 
+  /**
+   * The big one. A crack of broadband noise on top of a pitch-dropping sine
+   * body, then a long low rumble as it rolls away. `distance` in metres just
+   * scales the level, so a wreck across the infield still reads.
+   */
+  explosion(distance = 0): void {
+    if (!this.ctx || !this.master || !this.noise || !this.enabled) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const level = clamp01(1 - distance / 260) * 0.9;
+    if (level <= 0.01) return;
+
+    // Initial crack.
+    const crack = ctx.createBufferSource();
+    crack.buffer = this.noise;
+    crack.playbackRate.value = 1.4;
+    const crackFilter = ctx.createBiquadFilter();
+    crackFilter.type = 'lowpass';
+    crackFilter.frequency.setValueAtTime(5200, now);
+    crackFilter.frequency.exponentialRampToValueAtTime(220, now + 1.1);
+    const crackGain = ctx.createGain();
+    crackGain.gain.setValueAtTime(level, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+    crack.connect(crackFilter).connect(crackGain).connect(this.master);
+    crack.start(now);
+    crack.stop(now + 1.6);
+
+    // Body: a sine dropping through the floor gives it weight.
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(120, now);
+    body.frequency.exponentialRampToValueAtTime(24, now + 0.9);
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(level * 1.1, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+    body.connect(bodyGain).connect(this.master);
+    body.start(now);
+    body.stop(now + 1.3);
+
+    // Tail: the rumble rolling away across the infield.
+    const tail = ctx.createBufferSource();
+    tail.buffer = this.noise;
+    tail.playbackRate.value = 0.55;
+    const tailFilter = ctx.createBiquadFilter();
+    tailFilter.type = 'lowpass';
+    tailFilter.frequency.value = 150;
+    const tailGain = ctx.createGain();
+    tailGain.gain.setValueAtTime(0.0001, now);
+    tailGain.gain.linearRampToValueAtTime(level * 0.5, now + 0.12);
+    tailGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+    tail.connect(tailFilter).connect(tailGain).connect(this.master);
+    tail.start(now);
+    tail.stop(now + 2.5);
+  }
+
   setVolume(v: number): void {
     this.volume = clamp01(v);
     if (this.master && this.ctx) {

@@ -239,7 +239,8 @@ export class RaceDirector {
 
     // --- per-car update -----------------------------------------------------
     for (const car of this.cars) {
-      if (car.kind === 'remote') continue;
+      // Remote cars are driven over the wire; recovered wrecks are parked.
+      if (car.kind === 'remote' || car.retired) continue;
 
       const input = this.inputs.get(car.id) ?? emptyInput();
       if (car === this.player) {
@@ -301,12 +302,54 @@ export class RaceDirector {
     resolveCarContacts(this.cars, this.track);
     resolveWalls(this.cars, this.track);
 
+    // --- destruction --------------------------------------------------------
+    // A car that takes 100% damage is done: it blows up, loses its engine, and
+    // the wreck is recovered a few seconds later so it stops bringing out
+    // cautions and blocking the racing line.
+    for (const car of this.cars) {
+      if (!car.destroyed && car.damage >= 1) {
+        car.destroyed = true;
+        car.destroyedAt = this.time;
+        car.explosionPending = true;
+        car.inPit = false;
+        this.say(`${car.name} is out — heavy crash`, 4.5);
+        if (this.options.cautions && this.flag === 'green') {
+          this.flag = 'yellow';
+          this.cautionTimer = 22;
+          this.cautionCooldown = 30;
+        }
+      }
+
+      if (car.destroyed && !car.retired && this.time - car.destroyedAt > 13) {
+        // Practice is for practising; put the player back together rather than
+        // ending the session over one mistake.
+        if (car === this.player && this.options.session !== 'race') {
+          car.repair(this.track);
+        } else {
+          car.retired = true;
+          car.u = 0;
+          car.v = 0;
+          car.r = 0;
+        }
+      }
+    }
+
+    // Once the player's car is gone the race is over for them.
+    if (
+      this.player.destroyed &&
+      this.options.session === 'race' &&
+      this.time - this.player.destroyedAt > 6
+    ) {
+      this.raceOver = true;
+    }
+
     // --- recovery -----------------------------------------------------------
-    // A wrecked AI car parked against a wall would otherwise sit there for the
+    // A stranded AI car parked against a wall would otherwise sit there for the
     // rest of the race and drag the whole field's lap chart with it. The player
     // is left alone — they have a reset key and can choose when to use it.
     for (const car of this.cars) {
       if (car === this.player || car.kind === 'remote' || car.finished) continue;
+      if (car.destroyed || car.retired) continue;
       const stuck = car.speed < 3.5 && !car.inPit;
       const t = (this.strandedTimer.get(car.id) ?? 0) + (stuck ? dt : -dt * 4);
       const clamped = Math.max(0, t);
@@ -391,6 +434,9 @@ export class RaceDirector {
     // --- cautions -----------------------------------------------------------
     if (this.options.cautions && racing && this.cautionCooldown <= 0 && !this.raceOver) {
       for (const car of this.cars) {
+        // A wreck already brought its own caution out; do not let it keep
+        // throwing them while it waits to be recovered.
+        if (car.destroyed || car.retired) continue;
         const stalled = this.stallTimer.get(car.id) ?? 0;
         // A car crawling on the racing surface, or one that has ended up well
         // off it, is a caution. Running the apron is not.

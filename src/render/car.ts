@@ -148,6 +148,8 @@ export interface CarView {
   details: Object3D[];
   spinFront: number;
   spinRear: number;
+  /** True once the wreck's paint has been burnt off. */
+  scorched: boolean;
   dispose: () => void;
 }
 
@@ -283,7 +285,7 @@ export function createCarView(car: Car, sponsorIndex: number): CarView {
     sponsorTex.dispose();
   };
 
-  return { group, wheels, bodyMat, details, spinFront: 0, spinRear: 0, dispose };
+  return { group, wheels, bodyMat, details, spinFront: 0, spinRear: 0, scorched: false, dispose };
 }
 
 const qYaw = new Quaternion();
@@ -325,4 +327,19 @@ export function updateCarView(view: CarView, car: Car, dt: number, detailLevel: 
   const dmg = car.damage;
   view.bodyMat.clearcoat = 0.85 * (1 - dmg * 0.8);
   view.bodyMat.roughness = 0.32 + dmg * 0.4;
+
+  // A car that has blown up is burnt to bare, sooty metal. Done once, then the
+  // flag stops us fighting the material every frame.
+  if (car.destroyed && !view.scorched) {
+    view.scorched = true;
+    view.bodyMat.color.set(0x1a1614);
+    view.bodyMat.clearcoat = 0;
+    view.bodyMat.roughness = 1;
+    view.bodyMat.metalness = 0.45;
+    for (const d of view.details) d.visible = false;
+  } else if (!car.destroyed && view.scorched) {
+    view.scorched = false;
+    view.bodyMat.color.set(car.colors.base);
+    view.bodyMat.metalness = 0.15;
+  }
 }

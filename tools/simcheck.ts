@@ -38,7 +38,11 @@ function run(trackId: string, laps: number) {
     setup: defaultSetup(spec.finalDrive),
   });
 
-  // Hand the player car to the AI as well so the whole field is driven.
+  // The harness has no driver, so park its car down pit road. Left on the grid
+  // it becomes a stationary obstacle, and the race turns into a demolition
+  // derby rather than a measurement of AI pace.
+  director.player.placeOnTrack(track, track.wrapS(track.pitStart + 60), track.pitLaneT, 0);
+
   const input = emptyInput();
 
   let topSpeed = 0;
@@ -53,6 +57,12 @@ function run(trackId: string, laps: number) {
   while (!director.raceOver && steps < maxSteps) {
     director.step(DT, input);
     steps++;
+
+    // The harness leaves the player parked with no inputs, so the field
+    // eventually collects it and it blows up — which would end the run after a
+    // couple of laps. Patch it up each time: we are here to measure the AI over
+    // a full race distance, not to watch a stationary car get wrecked.
+    if (director.player.destroyed) director.player.repair(track);
 
     for (const car of director.cars) {
       if (!Number.isFinite(car.x) || !Number.isFinite(car.u) || !Number.isFinite(car.yaw)) bad++;

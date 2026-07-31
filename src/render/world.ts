@@ -106,13 +106,17 @@ function sweep(
     }
   }
 
+  // Winding matters here. Rows advance along the tangent T and columns advance
+  // along the normal N, and T x N points *down* — so the obvious winding gives
+  // every horizontal surface a downward normal and the road is backface-culled
+  // into invisibility. Wound this way the road faces the sky.
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < cols; j++) {
       const a = i * colCount + j;
       const b = a + 1;
       const c2 = a + colCount;
       const d = c2 + 1;
-      index.push(a, c2, b, b, c2, d);
+      index.push(a, b, c2, b, d, c2);
     }
   }
 

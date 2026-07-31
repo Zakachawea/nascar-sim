@@ -79,8 +79,10 @@ export function asphaltTexture(base: number): Texture {
   ctx.fillStyle = hex(base);
   ctx.fillRect(0, 0, W, H);
 
-  // Long seams from the paving machine.
-  ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+  // Long seams from the paving machine. On a near-black surface these have to
+  // be lighter than the asphalt to be visible at all — a dark seam on dark
+  // asphalt is just nothing.
+  ctx.strokeStyle = 'rgba(255,255,255,0.055)';
   ctx.lineWidth = 1.5;
   for (const u of [0.34, 0.67]) {
     ctx.beginPath();
@@ -89,14 +91,17 @@ export function asphaltTexture(base: number): Texture {
     ctx.stroke();
   }
 
-  speckle(ctx, W, H, 1337, 9000, '#9aa0a8', '#0b0d10');
+  // Exposed aggregate. This is the only thing keeping black asphalt from
+  // reading as a flat void, so it carries more contrast than the base does.
+  speckle(ctx, W, H, 1337, 11000, '#8b929b', '#000000');
 
-  // The groove: rubber laid down where the cars actually run.
+  // The groove: rubber laid down where the cars actually run. Kept gentle,
+  // because there is very little headroom left below a near-black base.
   const groove = ctx.createLinearGradient(0, 0, W, 0);
   groove.addColorStop(0, 'rgba(0,0,0,0)');
-  groove.addColorStop(0.32, 'rgba(0,0,0,0.3)');
-  groove.addColorStop(0.5, 'rgba(0,0,0,0.36)');
-  groove.addColorStop(0.72, 'rgba(0,0,0,0.24)');
+  groove.addColorStop(0.32, 'rgba(0,0,0,0.34)');
+  groove.addColorStop(0.5, 'rgba(0,0,0,0.42)');
+  groove.addColorStop(0.72, 'rgba(0,0,0,0.28)');
   groove.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = groove;
   ctx.fillRect(0, 0, W, H);
@@ -323,6 +328,52 @@ export function sponsorTexture(index: number, base: number, accent: number): Tex
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(SPONSORS[index % SPONSORS.length], W / 2, H / 2);
+  return finish(canvas, 1, 1);
+}
+
+/**
+ * Soft radial falloff for fire particles. Pure white so the sprite can be
+ * tinted per particle; the alpha ramp does all the shaping.
+ */
+export function glowTexture(): Texture {
+  const S = 128;
+  const [canvas, ctx] = makeCanvas(S, S);
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.28, 'rgba(255,255,255,0.75)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.22)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return finish(canvas, 1, 1);
+}
+
+/** A puff with bitten edges, so smoke does not look like a row of discs. */
+export function smokeTexture(): Texture {
+  const S = 128;
+  const [canvas, ctx] = makeCanvas(S, S);
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+
+  // Punch irregular holes so the silhouette breaks up as it expands.
+  const rng = mulberry32(5150);
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 26; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = (0.3 + rng() * 0.34) * S;
+    const x = S / 2 + Math.cos(a) * r * 0.6;
+    const y = S / 2 + Math.sin(a) * r * 0.6;
+    const hole = ctx.createRadialGradient(x, y, 0, x, y, 6 + rng() * 15);
+    hole.addColorStop(0, `rgba(0,0,0,${0.25 + rng() * 0.4})`);
+    hole.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = hole;
+    ctx.fillRect(0, 0, S, S);
+  }
+  ctx.globalCompositeOperation = 'source-over';
   return finish(canvas, 1, 1);
 }
 

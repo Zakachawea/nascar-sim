@@ -39,11 +39,12 @@ export function computeAero(cars: readonly Car[], track: Track): void {
 
   for (let i = 0; i < n; i++) {
     const a = cars[i];
-    if (a.speed < 12) continue;
+    if (a.speed < 12 || a.retired) continue;
 
     for (let j = 0; j < n; j++) {
       if (i === j) continue;
       const b = cars[j];
+      if (b.retired) continue;
 
       // Longitudinal gap along the track: positive when b is ahead of a.
       const ds = track.deltaS(b.s, a.s);

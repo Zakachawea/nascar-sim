@@ -13,6 +13,7 @@ import { InputManager } from './core/input.ts';
 import { clamp01, formatGap, formatLap } from './core/math.ts';
 import { RaceAudio } from './audio/engine.ts';
 import { GameView } from './render/view.ts';
+import { Effects } from './render/effects.ts';
 import { createCarView, updateCarView, type CarView } from './render/car.ts';
 import { RaceDirector } from './sim/race.ts';
 import { getTrack, trackSpec } from './sim/tracks.ts';
@@ -57,6 +58,7 @@ class App {
   private menus: Menus;
   private input = new InputManager();
   private audio = new RaceAudio();
+  private effects = new Effects();
   private loop: FixedLoop;
 
   private director: RaceDirector | null = null;
@@ -79,6 +81,7 @@ class App {
     this.view = new GameView(this.viewport);
     this.view.applyQuality(this.settings.quality);
     this.view.mode = this.settings.camera;
+    this.view.scene.add(this.effects.group);
 
     this.hud.setUnits(this.settings.units);
     this.hud.setVisible(false);
@@ -226,6 +229,7 @@ class App {
       view.dispose();
     }
     this.carViews.clear();
+    this.effects.clear();
     this.director = null;
   }
 
@@ -312,10 +316,23 @@ class App {
       if (!view) continue;
       const dist = Math.hypot(car.x - player.x, car.z - player.z);
       updateCarView(view, car, frameDt, dist < 140 ? 1 : 0);
-      // Cull the far half of the field entirely on the cheaper presets.
-      view.group.visible = this.view.quality === 'low' ? dist < 260 : true;
+
+      if (car.explosionPending) {
+        car.explosionPending = false;
+        this.effects.explode(car.x, car.y + 0.75, car.z, car.y);
+        this.audio.explosion(dist);
+      }
+      // Wrecks keep burning until the recovery crew takes them away.
+      if (car.destroyed && !car.retired) {
+        this.effects.emitSmoke(car.id, car.x, car.y + 0.85, car.z, frameDt);
+      }
+
+      // A recovered wreck is gone; on the cheap preset, so is the far field.
+      view.group.visible =
+        !car.retired && (this.view.quality === 'low' ? dist < 260 : true);
     }
 
+    this.effects.update(frameDt);
     this.view.render(player, director.track, frameDt, this.loop.simTime);
 
     this.hud.update(director, this.state === 'racing');
@@ -394,7 +411,11 @@ class App {
     const me = director.playerStanding;
     const fastest = director.fastestLap();
     const spec = trackSpec(director.options.trackId);
-    const title = me?.position === 1 ? 'Race Winner' : `Finished P${me?.position ?? '-'}`;
+    const title = director.player.destroyed
+      ? 'Retired — Heavy Crash'
+      : me?.position === 1
+        ? 'Race Winner'
+        : `Finished P${me?.position ?? '-'}`;
     const note = fastest
       ? `Fastest lap of the race: ${formatLap(fastest.time)} by ${fastest.car.name}.`
       : '';

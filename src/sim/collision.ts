@@ -109,8 +109,10 @@ export function resolveCarContacts(cars: readonly Car[], track: Track): void {
   const n = cars.length;
   for (let i = 0; i < n; i++) {
     const a = cars[i];
+    if (a.retired) continue;
     for (let j = i + 1; j < n; j++) {
       const b = cars[j];
+      if (b.retired) continue;
 
       // Broad phase on the track frame — cheap and catches everything, since
       // two cars in contact are by definition close in both s and t.
@@ -189,6 +191,7 @@ export function resolveCarContacts(cars: readonly Car[], track: Track): void {
  */
 export function resolveWalls(cars: readonly Car[], track: Track): void {
   for (const c of cars) {
+    if (c.retired) continue;
     const proj = track.project(c.x, c.z, c.trackIndex);
     c.s = proj.s;
     c.t = proj.t;

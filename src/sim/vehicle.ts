@@ -212,6 +212,15 @@ export class Car {
   damage = 0;
   wheels: WheelState[] = [];
 
+  /** Damage reached 100% — the car is wrecked and makes no more power. */
+  destroyed = false;
+  /** Simulation time at which it went. */
+  destroyedAt = 0;
+  /** The wreck has been recovered; it no longer collides or blocks anyone. */
+  retired = false;
+  /** Consumed once by the renderer to spawn the explosion. */
+  explosionPending = false;
+
   // Track frame.
   s = 0;
   t = 0;
@@ -319,6 +328,19 @@ export class Car {
     this.damage = Math.max(0, this.damage - 0.25);
   }
 
+  /** Put a wrecked car back together — practice sessions only. */
+  repair(track: Track): void {
+    this.destroyed = false;
+    this.retired = false;
+    this.explosionPending = false;
+    this.damage = 0;
+    for (const w of this.wheels) {
+      w.wear = 0;
+      w.temp = TYRE.tempStart;
+    }
+    this.resetToTrack(track);
+  }
+
   private gearedRpm(): number {
     const ratio = GEAR_RATIOS[this.gear - 1] * this.setup.finalDrive;
     return (this.omegaRear * ratio * 60) / (2 * Math.PI);
@@ -416,6 +438,12 @@ export class Car {
     if (this.shiftTimer > 0.04) throttle *= 0.12; // torque cut on the shift
 
     if (pitLimiter && speed > 15.6) throttle = 0; // 56 km/h pit road limit
+
+    if (this.destroyed) {
+      // A wrecked car has no engine left. It drags itself to a stop.
+      throttle = 0;
+      brake = Math.max(brake, 0.45);
+    }
 
     const rearSlipNow = (this.wheels[2].slipRatio + this.wheels[3].slipRatio) * 0.5;
     if (this.assists.tractionControl && rearSlipNow > TYRE.peakSlipRatio * 1.35) {

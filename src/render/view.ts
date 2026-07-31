@@ -117,6 +117,9 @@ export class GameView {
   private camPos = new Vector3();
   private camLook = new Vector3();
   private camUp = new Vector3(0, 1, 0);
+  /** Reused so the per-frame ground lookup allocates nothing. */
+  private camProj = { s: 0, t: 0, index: 0 };
+  private camHint = -1;
   private shake = 0;
   private tvIndex = -1;
   private tvPos = new Vector3();
@@ -214,6 +217,7 @@ export class GameView {
     const fogColor = new Color(spec.mood.sky).lerp(new Color(0xffffff), 0.15);
     this.scene.fog = new Fog(fogColor.getHex(), 320, 3400);
     this.initialised = false;
+    this.camHint = -1;
   }
 
   resize(): void {
@@ -233,6 +237,9 @@ export class GameView {
     const i = CAMERA_MODES.indexOf(this.mode);
     this.mode = CAMERA_MODES[(i + 1) % CAMERA_MODES.length];
     this.initialised = false;
+    // The ground lookup searches near its previous result; after a jump cut
+    // that hint is meaningless, so force a full scan next frame.
+    this.camHint = -1;
     return this.mode;
   }
 
@@ -315,6 +322,20 @@ export class GameView {
     this.camPos.x += Math.sin(simTime * 47.3) * amp;
     this.camPos.y += Math.sin(simTime * 61.7) * amp;
     this.camPos.z += Math.cos(simTime * 53.1) * amp;
+
+    // Never let the camera sink through the road.
+    //
+    // Three separate things push it under: the chase offset is rotated by the
+    // bank angle, so on 31 degrees it swings well below horizontal; the
+    // positional damping lags behind a car climbing the banking; and the shake
+    // adds a few more centimetres. Clamping against the surface height at the
+    // camera's own (s, t) handles all of them at once, and works just as well
+    // out in the infield as it does on the banking.
+    track.project(this.camPos.x, this.camPos.z, this.camHint, this.camProj);
+    this.camHint = this.camProj.index;
+    const rideHeight = this.mode === 'cockpit' || this.mode === 'bumper' ? 0.28 : 1.15;
+    const floor = track.surfaceHeight(this.camProj.s, this.camProj.t) + rideHeight;
+    if (this.camPos.y < floor) this.camPos.y = floor;
 
     this.camera.up.copy(this.camUp);
     this.camera.position.copy(this.camPos);

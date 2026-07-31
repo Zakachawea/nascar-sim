@@ -147,7 +147,7 @@ export const TRACK_SPECS: readonly TrackSpec[] = [
     mood: {
       sky: 0x7fb2e8,
       ground: 0x4e6b3a,
-      asphalt: 0x33363c,
+      asphalt: 0x15161a,
       sunElevation: 56,
       sunAzimuth: 128,
     },
@@ -170,7 +170,7 @@ export const TRACK_SPECS: readonly TrackSpec[] = [
     mood: {
       sky: 0x9ab6d8,
       ground: 0x5b6b41,
-      asphalt: 0x393c42,
+      asphalt: 0x17181c,
       sunElevation: 21,
       sunAzimuth: 244,
     },
@@ -193,7 +193,7 @@ export const TRACK_SPECS: readonly TrackSpec[] = [
     mood: {
       sky: 0x3f4f74,
       ground: 0x39412c,
-      asphalt: 0x2f3238,
+      asphalt: 0x121316,
       sunElevation: 9,
       sunAzimuth: 288,
     },
@@ -216,7 +216,7 @@ export const TRACK_SPECS: readonly TrackSpec[] = [
     mood: {
       sky: 0x8fbde0,
       ground: 0x466a2c,
-      asphalt: 0x35383e,
+      asphalt: 0x16171b,
       sunElevation: 44,
       sunAzimuth: 66,
     },
