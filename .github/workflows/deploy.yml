@@ -1,0 +1,50 @@
+# Continuous deployment.
+#
+# The Netlify GitHub App on this account is scoped to selected repositories and
+# cannot be widened from a personal access token, so the site is not natively
+# linked to this repo. Instead a push to main pings a Netlify build hook, which
+# runs the build defined in netlify.toml.
+#
+# Consequence: there are no automatic deploy previews on pull requests.
+# Connecting the repository in the Netlify UI restores the native webhook and
+# makes this workflow redundant.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Typecheck, physics harness, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Races every circuit headlessly and fails if the simulation ever
+      # produces non-finite state.
+      - name: Physics harness
+        run: npm run simcheck
+
+      - name: Build
+        run: npx vite build
+
+  deploy:
+    name: Trigger Netlify build
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping build hook
+        run: curl -fsSL -X POST -d '{}' "${{ secrets.NETLIFY_BUILD_HOOK }}"
