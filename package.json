@@ -1,0 +1,23 @@
+{
+  "name": "nascar-sim",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Apex Oval - a browser stock-car racing simulator with a real tyre/aero physics model and live online racing.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "simcheck": "node tools/simcheck.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.111.0",
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@types/three": "^0.185.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.0"
+  }
+}
